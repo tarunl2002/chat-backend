@@ -10,16 +10,36 @@ wss.on('connection', (ws) => {
   console.log('Client connected. Total:', clients.length);
 
   ws.on('message', (message) => {
-    // Force message to string
     const text = message.toString();
     console.log('Received:', text);
 
-    // Broadcast as string
-    clients.forEach(client => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(String(text)); // <- convert explicitly to string
+    try {
+      // Try to parse as JSON for signaling messages
+      const data = JSON.parse(text);
+      
+      if (data.type === 'chat') {
+        // Broadcast chat message as plain text
+        clients.forEach(client => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) {
+            client.send(data.message);
+          }
+        });
+      } else {
+        // Broadcast signaling messages as JSON
+        clients.forEach(client => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) {
+            client.send(text);
+          }
+        });
       }
-    });
+    } catch {
+      // If not JSON, treat as plain chat message
+      clients.forEach(client => {
+        if (client !== ws && client.readyState === WebSocket.OPEN) {
+          client.send(text);
+        }
+      });
+    }
   });
 
   ws.on('close', () => {
